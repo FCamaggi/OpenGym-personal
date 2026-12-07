@@ -25,9 +25,10 @@ Dockerfile `api/Dockerfile`, context `api`. No disk needed. Environment:
 
 How the mirror works (`api/mirror.js`): the API keeps using files in `/data`. At boot they are
 restored from Mongo; afterwards every change to `db.json`, `state-*.json`, `secret`, `vapid.json`,
-`coach*.json` and `audit.log` is uploaded, and a write is answered only once it is in Mongo. If
+`coach*.json`, `org.json`, `watch-*.json`, `audit.log` and the JSON stores in `share/`,
+`integrations/` and `shared/` is uploaded, and a write is answered only once it is in Mongo. If
 `MONGODB_URI` is set but Mongo cannot be reached the API refuses to start. Not mirrored: photos and
-videos of custom exercises (`uploads/`), which are lost on a restart.
+videos (`uploads/`, `shared/media/`), which are lost on a restart.
 
 An existing instance migrates itself: with an empty Mongo, the files found in `/data` at first boot
 are uploaded.

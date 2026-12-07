@@ -10,12 +10,22 @@
 // Mongo is authoritative at boot. If it is configured and cannot be reached, the process exits:
 // starting empty would mint a new session secret and upload it over the real one.
 //
-// Not mirrored: uploads/ (photos and videos of custom exercises), the coach job queue.
+// Not mirrored: uploads/ and shared/media/ (photos and videos), the coach job queue.
 import fs from 'node:fs';
 import path from 'node:path';
 
-// Top-level files only; the same set the API keeps there that is worth keeping.
-export const MIRRORED = /^(secret|db\.json|vapid\.json|coach\.json|audit\.log|state-[A-Za-z0-9_-]+\.json|coach-auth-[A-Za-z0-9_-]+\.json)$/;
+// The text files the API keeps that are worth keeping, as paths relative to DATA_DIR: top-level
+// files plus the JSON stores one folder down (share log, integrations, shared library).
+const ID = '[A-Za-z0-9_-]+';
+export const MIRRORED = new RegExp('^(' + [
+  'secret', 'db\\.json', 'vapid\\.json', 'coach\\.json', 'org\\.json', 'audit\\.log',
+  `(state|watch|coach-auth)-${ID}\\.json`,
+  `share/${ID}\\.json`,
+  `integrations/(outbox|u-${ID})\\.json`,
+  'shared/(items|blocklist)\\.json',
+].join('|') + ')$');
+// The folders scanned besides DATA_DIR itself (not recursive).
+const SUBDIRS = ['share', 'integrations', 'shared'];
 
 const sigOf = st => `${st.mtimeMs}:${st.size}:${st.ino}`;
 
@@ -26,11 +36,14 @@ export function createMirror({ dir, col, log = console, intervalMs = 15000 }) {
 
   function list() {
     const cur = new Map();
-    let names;
-    try { names = fs.readdirSync(dir); } catch { return cur; }
-    for (const name of names) {
-      if (!MIRRORED.test(name)) continue;
-      try { const st = fs.statSync(path.join(dir, name)); if (st.isFile()) cur.set(name, sigOf(st)); } catch { /* gone again */ }
+    for (const sub of ['', ...SUBDIRS]) {
+      let names;
+      try { names = fs.readdirSync(path.join(dir, sub)); } catch { continue; }
+      for (const n of names) {
+        const name = sub ? sub + '/' + n : n;
+        if (!MIRRORED.test(name)) continue;
+        try { const st = fs.statSync(path.join(dir, name)); if (st.isFile()) cur.set(name, sigOf(st)); } catch { /* gone again */ }
+      }
     }
     return cur;
   }
@@ -40,6 +53,7 @@ export function createMirror({ dir, col, log = console, intervalMs = 15000 }) {
     for (const d of docs) {
       if (!MIRRORED.test(d._id) || typeof d.text !== 'string') continue;
       const file = path.join(dir, d._id);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, d.text, { mode: 0o600 });
       fs.chmodSync(file, 0o600);
       synced.set(d._id, sigOf(fs.statSync(file)));

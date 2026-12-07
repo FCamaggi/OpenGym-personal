@@ -8,7 +8,7 @@
 // floor of 6 is only a convention about which sets are worth rating. RPE 8 == RIR 2.
 import { EFFORT, effortOf, workoutAt } from './history.js'
 import { weekKey, weekStartOf, startOfWeek } from './format.js'
-import { isWarmupRow, isFailureSet } from './workout-model.js'
+import { isWarmupRow, isFailureSet, modeForSet } from './workout-model.js'
 import { isAssisted } from './exercises.js'
 
 // At or below this a set is close enough to failure to be the kind that drives adaptation.
@@ -50,7 +50,8 @@ export const scaleName = kind => EFFORT[kind].hd
 function eachDoneSet(S, fn) {
   ;(S.workouts || []).forEach(w =>
     (w.entries || []).forEach(e =>
-      (e.sets || []).forEach(s => { if (s.done && !isWarmupRow(s)) fn(s, w, e) })))
+      // Cardio takes no rating, so it is not a set that "went unrated" either.
+      (e.sets || []).forEach(s => { if (s.done && !isWarmupRow(s) && modeForSet(s, e.target) !== 'cardio') fn(s, w, e) })))
 }
 
 // A window in days, counted back from now. 0 = everything, which is also what an empty
@@ -98,6 +99,27 @@ export function effortSummary(S, days, resolve = rirOf) {
     avg: covered >= MIN_RATED ? sum / covered : null,
     hardPct: covered >= MIN_RATED ? hard / covered : null
   }
+}
+
+/**
+ * Whether a window is read from its ratings alone (Stats → Effort). The estimate for an unrated set
+ * takes the best set of the last 90 days as all-out, so for anyone who stops short of failure it
+ * reads harder than it was (a profile rated at 1.5 RIR read 0.8 and "100% hard" with estimates in).
+ * Real ratings win once there are enough of them: at least MIN_RATED sets with an RIR or RPE, and
+ * at least RATED_SHARE of the finished sets, so a handful of rated top sets does not speak for a
+ * whole block. A failure tick alone is not a rating here: imports carry it on the failed sets only,
+ * and those alone would read every set as 0 RIR; that history keeps the estimate, labelled.
+ */
+export const RATED_SHARE = 0.25
+export function readsRatingsOnly(S, days) {
+  let done = 0, scored = 0
+  eachDoneSet(S, (s, w) => {
+    if (!inWindow(w, days)) return
+    done++
+    const sides = s.sides && typeof s.sides === 'object' ? [s.sides.L, s.sides.R] : []
+    if ([s, ...sides].some(x => x && (x.rir != null || x.rpe != null))) scored++
+  })
+  return scored >= MIN_RATED && scored >= done * RATED_SHARE
 }
 
 /** Does this profile hold any rated set at all? Decides whether the effort UI exists. */
@@ -185,18 +207,20 @@ export const isHardSet = s => { const r = rirOf(s); return r != null && r <= HAR
 // 0, 0.5 and 1 actually changes the training. A typed value between presets still colours by
 // the band it falls in, so the flexibility of a free number is never lost.
 export const EFFORT_BANDS = [
-  { rir: 0, max: 0.25, color: 'var(--purple)', feel: 'Nothing left, went to failure' },
-  { rir: 0.5, max: 0.75, color: 'var(--red)', feel: 'Maybe half a rep left' },
-  { rir: 1, max: 1.5, color: 'var(--orange)', feel: 'One more rep in the tank' },
-  { rir: 2, max: 2.5, color: 'var(--yellow)', feel: 'Two more reps' },
-  { rir: 3, max: 3.5, color: 'var(--green)', feel: 'Three more reps' },
-  { rir: 4, max: Infinity, color: 'var(--acc-2)', feel: 'Easy, warm-up territory' }
+  { rir: 0, max: 0.25, color: 'var(--purple)', feel: 'Nothing left, went to failure', cardioFeel: 'All out, nothing left' },
+  { rir: 0.5, max: 0.75, color: 'var(--red)', feel: 'Maybe half a rep left', cardioFeel: 'Nearly all out' },
+  { rir: 1, max: 1.5, color: 'var(--orange)', feel: 'One more rep in the tank', cardioFeel: 'Very hard, one word at a time' },
+  { rir: 2, max: 2.5, color: 'var(--yellow)', feel: 'Two more reps', cardioFeel: 'Hard, short sentences only' },
+  { rir: 3, max: 3.5, color: 'var(--green)', feel: 'Three more reps', cardioFeel: 'Working, but steady' },
+  { rir: 4, max: Infinity, color: 'var(--acc-2)', feel: 'Easy, warm-up territory', cardioFeel: 'Easy, you could chat the whole way' }
 ]
 // The presets shown in the picker, hardest first — the order they read on the scale and the
 // order the colours run. `tail` is the collapsed top bucket ("4+"): its value is the floor it
 // stands for, so a tap logs a concrete 4, not a range nothing downstream could average.
+// Cardio rates on the same bands in RPE (a run has no reps left), so it gets its own words:
+// the talk test instead of reps in the tank. `cardioFeel` is that sentence.
 export const EFFORT_PRESETS = EFFORT_BANDS.map((b, i) => ({
-  rir: b.rir, color: b.color, feel: b.feel, tail: i === EFFORT_BANDS.length - 1
+  rir: b.rir, color: b.color, feel: b.feel, cardioFeel: b.cardioFeel, tail: i === EFFORT_BANDS.length - 1
 }))
 
 /**

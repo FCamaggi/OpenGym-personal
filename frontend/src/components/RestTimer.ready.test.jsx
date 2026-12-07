@@ -8,7 +8,7 @@ import { useStore } from '../store/useStore.js'
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true
 
-vi.mock('../lib/sound.js', () => ({ beep: vi.fn(), chime: vi.fn(), vibrate: vi.fn(), alertBuzz: vi.fn() }))
+vi.mock('../lib/sound.js', () => ({ prepareAudio: vi.fn(), beep: vi.fn(), chime: vi.fn(), vibrate: vi.fn(), alertBuzz: vi.fn() }))
 
 let host, root, originalS
 
@@ -58,7 +58,7 @@ describe('RestTimer Ready and overtime display', () => {
     act(() => vi.advanceTimersByTime(5000))
 
     expect(host.querySelector('#timer .t').textContent).toBe('+0:03')
-    expect(host.querySelector('#timer .bar i').style.width).toBe('0%')
+    expect(host.querySelector('#timer .bar i').style.transform).toBe('scaleX(0)')
   })
 })
 
