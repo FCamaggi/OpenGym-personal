@@ -87,7 +87,10 @@ RUN sed -i 's/\r$//' /docker-entrypoint.d/05-check-base-path.sh
 # and loses its line, so this one (30) adds it back after.
 COPY --chmod=755 web/30-listen-on-ipv6.sh /docker-entrypoint.d/
 RUN sed -i 's/\r$//' /docker-entrypoint.d/30-listen-on-ipv6.sh
-COPY --chmod=644 web/10-backend-port.envsh /docker-entrypoint.d/
+# BACKEND_PORT's default. nginx's entrypoint only sources an .envsh that is executable; with 644 it
+# was skipped, BACKEND_PORT stayed unset and nginx refused the rendered config unless it was set.
+COPY --chmod=755 web/10-backend-port.envsh /docker-entrypoint.d/
+RUN sed -i 's/\r$//' /docker-entrypoint.d/10-backend-port.envsh
 USER 101
 COPY --from=build /app/frontend/dist /usr/share/nginx/html
 # The exercise stills and animations, 180 px, licensed from Gym visual for openGym only: see
