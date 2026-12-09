@@ -22,6 +22,9 @@ Dockerfile `api/Dockerfile`, context `api`. No disk needed. Environment:
 | `TRUST_PROXY` | `1` |
 | `RP_ID` | `opengym-web-personal.onrender.com` |
 | `ORIGIN` | `https://opengym-web-personal.onrender.com` |
+| `ADMIN_UIDS` | your Account ID (Settings, Account): the admin dashboard, where the Coach is set up |
+| `INVITE_ONLY` | `1` before sharing the address: new people need an invite code from the admin |
+| `MCP` | `on` only with the mcp service below |
 
 How the mirror works (`api/mirror.js`): the API keeps using files in `/data`. At boot they are
 restored from Mongo; afterwards every change to `db.json`, `state-*.json`, `secret`, `vapid.json`,
@@ -49,6 +52,27 @@ HTTPS address:
 If the API is a Render *private service* instead, use `BACKEND=opengym-api-personal`,
 `BACKEND_SCHEME=http`, `BACKEND_PORT=3000` and leave `BACKEND_HOST_HEADER` unset.
 
+## 4. Optional: `opengym-mcp-personal` (Claude, ChatGPT or Gemini on your own plan)
+
+The "use your subscription" route (docs/MCP_REMOTE.md): the assistant you already pay for adds
+openGym as a connector and reads and writes your training with openGym's tools. No AI key on the
+server. A third Web Service, Docker, Dockerfile `mcp/Dockerfile`, context `.` (repo root):
+
+| Variable | Value |
+|---|---|
+| `OPENGYM_API_URL` | `https://opengym-api-personal.onrender.com` |
+| `ORIGIN` | `https://opengym-web-personal.onrender.com` |
+| `MCP_PORT` | `3100` |
+| `PORT` | `3100` |
+
+On the API: `MCP=on`. On the web service, so `/mcp` reaches it like `/api`:
+`MCP_BACKEND=opengym-mcp-personal.onrender.com`, `MCP_SCHEME=https`, `MCP_PORT=443`,
+`MCP_HOST_HEADER=opengym-mcp-personal.onrender.com`.
+
+Then in the app, Settings, Use your subscription: the address is
+`https://opengym-web-personal.onrender.com/mcp`. A sleeping service makes the assistant's first
+call after a while time out; ask again a minute later.
+
 ## Known limits
 
 - Render free sleeps after ~15 min idle; the first request wakes it (about a minute).
@@ -68,6 +92,8 @@ this deployment, all on `main`:
   MongoDB mirror of `DATA_DIR`.
 - `frontend/public/sw.js`, `frontend/src/store/useStore.js`: the cached app keeps working while
   Render wakes up.
+- `web/nginx.conf.template`, `web/Dockerfile`: `MCP_SCHEME` and `MCP_HOST_HEADER`, the same for
+  `/mcp`.
 - `.github`: only `Tests` runs (on pushes to `main` and pull requests); `iOS` is manual; the
   upstream release, mirror, CLA, Pages and audit workflows and Dependabot are removed.
 

@@ -131,6 +131,10 @@ ENV MEDIA_UPLOAD_MAX=112m
 # Where /mcp goes, the optional mcp container (docs/MCP_REMOTE.md).
 ENV MCP_BACKEND=mcp
 ENV MCP_PORT=3100
+# Like BACKEND_SCHEME / BACKEND_HOST_HEADER, for an mcp container reached over its public HTTPS
+# address (a Render web service): MCP_SCHEME=https, MCP_PORT=443, MCP_HOST_HEADER=<its host>.
+ENV MCP_SCHEME=http
+ENV MCP_HOST_HEADER='$host'
 # Sent on every page and file. Scripts run only from this origin, plus the one inline script in
 # frontend/index.html by its hash (src/lib/csp.test.js keeps the two in step). The only frame
 # allowed is the privacy-enhanced YouTube player (youtube-nocookie.com) an exercise's video link
