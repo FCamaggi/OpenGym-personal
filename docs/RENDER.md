@@ -1,7 +1,7 @@
 # Free-tier deployment: Render (web + API) + MongoDB Atlas (data)
 
-Two Render services built from this repo; the data lives in MongoDB Atlas, so Render's disk
-being lost on restart no longer matters.
+Two Render services built from this repo's `main` branch (the only branch; both services deploy
+it); the data lives in MongoDB Atlas, so Render's disk being lost on restart no longer matters.
 
 ## 1. MongoDB Atlas (M0, free)
 
@@ -55,3 +55,24 @@ If the API is a Render *private service* instead, use `BACKEND=opengym-api-perso
 - Atlas M0: 512 MB, 100 ops/s.
 - Two API instances at once (Render's overlap during a deploy) can each hold a different copy for a
   few seconds; with one user this is unlikely to matter.
+
+## This fork
+
+openGym-personal is upstream openGym (github.com/DuarteSantos8/openGym) plus a few changes for
+this deployment, all on `main`:
+
+- `web/nginx.conf.template`, `web/Dockerfile`, `web/10-backend-port.envsh`: `BACKEND_SCHEME`,
+  `BACKEND_PORT` and `BACKEND_HOST_HEADER`, so nginx reaches the API over its public HTTPS
+  address; a sleeping API answers with a JSON 503.
+- `api/mirror.js` (+ `api/server.js`, `api/Dockerfile`, `mongodb` in `api/package.json`): the
+  MongoDB mirror of `DATA_DIR`.
+- `frontend/public/sw.js`, `frontend/src/store/useStore.js`: the cached app keeps working while
+  Render wakes up.
+- `.github`: only `Tests` runs (on pushes to `main` and pull requests); `iOS` is manual; the
+  upstream release, mirror, CLA, Pages and audit workflows and Dependabot are removed.
+
+Last upstream version merged: 1.4.6 (`97f0c9192`). To update, merge a newer upstream into `main`
+and check after it: a new file the API keeps in `DATA_DIR` must be added to `MIRRORED` in
+`api/mirror.js`, or it is lost on every restart; a new `proxy_pass` to the API in
+`web/nginx.conf.template` must use `${BACKEND_SCHEME}://${BACKEND}:${BACKEND_PORT}` and
+`Host ${BACKEND_HOST_HEADER}`.

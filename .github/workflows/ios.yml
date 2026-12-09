@@ -5,15 +5,8 @@
 name: iOS
 
 on:
-  # Pull requests: when they touch the iOS shell or what goes into it, or when someone puts the
-  # `ios` label on one (a change elsewhere that might still matter on the phone).
-  pull_request:
-    types: [opened, synchronize, reopened, labeled]
-  push:
-    branches: [main, stores, watch]
-    paths:
-      - 'frontend/**'
-      - '.github/workflows/ios.yml'
+  # Personal fork: by hand only (Actions, iOS, Run workflow). Nothing here deploys the iPhone app,
+  # and the Mac runner is slow; frontend/src/lib/rest-alert.native.test.js still reads this file.
   workflow_dispatch:
     inputs:
       watch_only:
