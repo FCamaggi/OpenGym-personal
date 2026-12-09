@@ -10,7 +10,10 @@
 // Mongo is authoritative at boot. If it is configured and cannot be reached, the process exits:
 // starting empty would mint a new session secret and upload it over the real one.
 //
-// Not mirrored: uploads/ and shared/media/ (photos and videos), the coach job queue.
+// Not mirrored: uploads/ and shared/media/ (photos and videos). The coach's per-profile record
+// (coach/<uid>.json: proposals waiting for an answer, recent jobs, today's count) is, since a free
+// host sleeps after a few idle minutes and a proposal would otherwise not outlive the nap; a job
+// that was running is marked failed at boot (coach/jobs.js recoverOnBoot).
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -20,12 +23,12 @@ const ID = '[A-Za-z0-9_-]+';
 export const MIRRORED = new RegExp('^(' + [
   'secret', 'db\\.json', 'vapid\\.json', 'coach\\.json', 'org\\.json', 'audit\\.log',
   `(state|watch|coach-auth)-${ID}\\.json`,
-  `share/${ID}\\.json`,
+  `(share|coach)/${ID}\\.json`,
   `integrations/(outbox|u-${ID})\\.json`,
   'shared/(items|blocklist)\\.json',
 ].join('|') + ')$');
 // The folders scanned besides DATA_DIR itself (not recursive).
-const SUBDIRS = ['share', 'integrations', 'shared'];
+const SUBDIRS = ['share', 'coach', 'integrations', 'shared'];
 
 const sigOf = st => `${st.mtimeMs}:${st.size}:${st.ino}`;
 

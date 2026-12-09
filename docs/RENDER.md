@@ -23,13 +23,13 @@ Dockerfile `api/Dockerfile`, context `api`. No disk needed. Environment:
 | `RP_ID` | `opengym-web-personal.onrender.com` |
 | `ORIGIN` | `https://opengym-web-personal.onrender.com` |
 | `ADMIN_UIDS` | your Account ID (Settings, Account): the admin dashboard, where the Coach is set up |
-| `INVITE_ONLY` | `1` before sharing the address: new people need an invite code from the admin |
+| `INVITE_ONLY` | `1`: the address is public, so without it anyone who finds it can make an account; new people then need an invite code from the admin |
 | `MCP` | `on` only with the mcp service below |
 
 How the mirror works (`api/mirror.js`): the API keeps using files in `/data`. At boot they are
 restored from Mongo; afterwards every change to `db.json`, `state-*.json`, `secret`, `vapid.json`,
-`coach*.json`, `org.json`, `watch-*.json`, `audit.log` and the JSON stores in `share/`,
-`integrations/` and `shared/` is uploaded, and a write is answered only once it is in Mongo. If
+`coach*.json`, `org.json`, `watch-*.json`, `audit.log` and the JSON stores in `share/`, `coach/`
+(the Coach's waiting proposals and recent jobs), `integrations/` and `shared/` is uploaded, and a write is answered only once it is in Mongo. If
 `MONGODB_URI` is set but Mongo cannot be reached the API refuses to start. Not mirrored: photos and
 videos (`uploads/`, `shared/media/`), which are lost on a restart.
 
@@ -56,7 +56,9 @@ If the API is a Render *private service* instead, use `BACKEND=opengym-api-perso
 
 The "use your subscription" route (docs/MCP_REMOTE.md): the assistant you already pay for adds
 openGym as a connector and reads and writes your training with openGym's tools. No AI key on the
-server. A third Web Service, Docker, Dockerfile `mcp/Dockerfile`, context `.` (repo root):
+server. A third Web Service, Docker, Dockerfile `mcp/Dockerfile`, context `.` (repo root).
+`render.yaml` describes it, so New, Blueprint, this repository creates it with these variables
+(check first that its `region` is the one the api is in):
 
 | Variable | Value |
 |---|---|
@@ -94,6 +96,8 @@ this deployment, all on `main`:
   Render wakes up.
 - `web/nginx.conf.template`, `web/Dockerfile`: `MCP_SCHEME` and `MCP_HOST_HEADER`, the same for
   `/mcp`.
+- `render.yaml`: the Blueprint of the mcp service (section 4).
+- `api/mirror.js` also keeps `coach/<uid>.json`, which upstream leaves on the disk.
 - `.github`: only `Tests` runs (on pushes to `main` and pull requests); `iOS` is manual; the
   upstream release, mirror, CLA, Pages and audit workflows and Dependabot are removed.
 

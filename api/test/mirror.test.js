@@ -29,9 +29,9 @@ const quiet = { log() {}, error() {} };
 test('only the files the API keeps are mirrored', () => {
   for (const f of ['secret', 'db.json', 'vapid.json', 'coach.json', 'org.json', 'audit.log', 'state-ab_1.json', 'watch-u1.json',
     'coach-auth-u1.json', 'share/u1.json', 'integrations/outbox.json', 'integrations/u-u1.json', 'shared/items.json',
-    'shared/blocklist.json']) assert.ok(MIRRORED.test(f), f);
+    'shared/blocklist.json', 'coach/u1.json']) assert.ok(MIRRORED.test(f), f);
   for (const f of ['db.json.bak', 'db.json.tmp', 'state-x.json.tmp', '.health-1', 'uploads', 'db.json.unreadable-1',
-    'uploads/u1/a.jpg', 'shared/media/x.json', 'share/u1.json.tmp', 'coach/u1.json', '../db.json']) assert.ok(!MIRRORED.test(f), f);
+    'uploads/u1/a.jpg', 'shared/media/x.json', 'share/u1.json.tmp', 'coach/u1.json.tmp', '../db.json']) assert.ok(!MIRRORED.test(f), f);
 });
 
 test('the JSON stores one folder down are mirrored and restored with their folder', async t => {
@@ -39,6 +39,8 @@ test('the JSON stores one folder down are mirrored and restored with their folde
   const col = fakeCol({ 'integrations/u-u1.json': '{"cal":1}' });
   fs.mkdirSync(path.join(dir, 'share'));
   fs.writeFileSync(path.join(dir, 'share', 'u1.json'), '[]');
+  fs.mkdirSync(path.join(dir, 'coach'));
+  fs.writeFileSync(path.join(dir, 'coach', 'u1.json'), '{"pending":null}');
   fs.mkdirSync(path.join(dir, 'uploads', 'u1'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'uploads', 'u1', 'a.json'), 'x');
   const m = createMirror({ dir, col, log: quiet });
@@ -46,7 +48,8 @@ test('the JSON stores one folder down are mirrored and restored with their folde
   assert.equal(fs.readFileSync(path.join(dir, 'integrations', 'u-u1.json'), 'utf8'), '{"cal":1}');
   await m.sync();
   assert.equal(col.docs.get('share/u1.json').text, '[]');
-  assert.deepEqual([...col.docs.keys()].sort(), ['integrations/u-u1.json', 'share/u1.json']);
+  assert.equal(col.docs.get('coach/u1.json').text, '{"pending":null}');
+  assert.deepEqual([...col.docs.keys()].sort(), ['coach/u1.json', 'integrations/u-u1.json', 'share/u1.json']);
 });
 
 test('restore writes the stored files; a file only on disk is uploaded', async t => {

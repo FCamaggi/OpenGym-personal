@@ -1,0 +1,33 @@
+# Render Blueprint for the optional MCP service (docs/RENDER.md, section 4): New, Blueprint, this
+# repository. Only the mcp service is here; the api and web services were made by hand and stay
+# that way (a Blueprint does not take over existing services). After it is created, set MCP=on on
+# the api and the four MCP_* variables on the web service, as docs/RENDER.md says.
+services:
+  - type: web
+    name: opengym-mcp-personal
+    runtime: docker
+    branch: main
+    plan: free
+    # The same region as opengym-api-personal: every tool call goes from here to the api.
+    region: oregon
+    dockerfilePath: ./mcp/Dockerfile
+    dockerContext: .
+    healthCheckPath: /mcp/health
+    autoDeploy: true
+    # Rebuild only when something the mcp image holds changes (mcp/Dockerfile copies these).
+    buildFilter:
+      paths:
+        - mcp/**
+        - frontend/package.json
+        - frontend/src/lib/**
+        - api/package.json
+        - api/coach/core/**
+    envVars:
+      - key: OPENGYM_API_URL
+        value: https://opengym-api-personal.onrender.com
+      - key: ORIGIN
+        value: https://opengym-web-personal.onrender.com
+      - key: MCP_PORT
+        value: "3100"
+      - key: PORT
+        value: "3100"
